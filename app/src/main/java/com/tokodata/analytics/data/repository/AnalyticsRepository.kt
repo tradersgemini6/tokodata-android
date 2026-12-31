@@ -231,6 +231,15 @@ class AnalyticsRepository(context: Context) {
         return parsed.size
     }
 
+    suspend fun insertSyncedProducts(items: List<com.tokodata.analytics.data.local.ImportedProductEntity>) {
+        if (items.isNotEmpty()) {
+            dao.insertImportedProducts(items)
+            prefs.edit().putLong("lastSyncAt", System.currentTimeMillis()).apply()
+        }
+    }
+
+    fun getLastSyncTime(): Long = prefs.getLong("lastSyncAt", 0L)
+
     fun exportCsvToCache(fileName: String, content: String): File {
         val dir = File(appContext.cacheDir, "exports")
         if (!dir.exists()) dir.mkdirs()

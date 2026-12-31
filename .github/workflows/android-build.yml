@@ -3,6 +3,9 @@ name: Build TokoData APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'data/**'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
@@ -35,35 +38,31 @@ jobs:
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Rename APK for Release
-        run: cp app/build/outputs/apk/debug/app-debug.apk TokoData-v1.0.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk TokoData-v1.1.0.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TokoData-v1.0.0-apk
-          path: TokoData-v1.0.0.apk
+          name: TokoData-v1.1.0-apk
+          path: TokoData-v1.1.0.apk
 
-      - name: Publish APK to GitHub Release v1.0.0
+      - name: Publish APK to GitHub Release v1.1.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: TokoData v1.0.0 (APK Android Gratis)
+          tag_name: v1.1.0
+          name: TokoData v1.1.0 — Live Trends Otomatis (Gratis)
           body: |
-            Rilis **TokoData v1.0.0** — aplikasi Android analitik e-commerce & TikTok Shop **100% gratis** (Kotlin + Jetpack Compose + Material 3 + Room).
+            Rilis **TokoData v1.1.0** — pembaruan besar dengan data **otomatis live tanpa upload manual & tanpa daftar API key**!
+
+            ### Yang Baru di v1.1.0
+            - 🔴 **Tab Tren Live Otomatis (Google Trends RSS Resmi)**: langsung aktif saat aplikasi dibuka & ikut berganti sesuai negara pilihan (`ID, MY, TH, VN, PH, SG, US, UK`), lengkap dengan volume pencarian, berita terkait, tombol **Salin Ide Hook**, dan **Tanya TokoPilot AI**!
+            - 🔗 **Pintasan Resmi TikTok Creative Center**: akses langsung ke Top Ads Viral, Hashtag Trending, & Google Trends Web.
+            - 🔄 **Sinkronisasi Otomatis URL JSON / Google Sheets CSV**: kolom URL kustom kini benar-benar aktif dengan tombol **Sinkronkan Sekarang** & auto-sync saat aplikasi dibuka!
+            - ⏰ **GitHub Actions Cron Harian**: repo kini otomatis memperbarui `data/live_trends_id.json` setiap hari tanpa biaya server.
+            - ✨ Perbaikan 4 peringatan ikon `AutoMirrored` + 7/7 unit test lulus.
 
             ### Cara Install di Android
-            1. Unduh file **`TokoData-v1.0.0.apk`** di bagian **Assets** di bawah.
-            2. Buka file APK di HP Android Anda dan izinkan pemasangan dari sumber tidak dikenal jika diminta.
-
-            ### Fitur Utama
-            - **Jelajah**: KPI pasar, My Following (Room), Panduan, pintasan semua modul
-            - **Produk**: Ranking, filter L1–L3/komisi/harga/growth, Preset Filter kustom, Detail Produk dengan grafik interaktif, AI Ringkasan, AI Analisis Ulasan, Kalkulator Profit Afiliasi & Seller
-            - **Kreator**: Tier Nano/Micro/Macro/Mega, Demografi Audiens, salin kontak outreach, Jadwal Pantau Live
-            - **Video & Iklan + Livestream**: Ekstraksi skrip, AI Rewrite Skrip (4 gaya), grafik Live menit-ke-menit dengan Key Moments
-            - **Kategori & Toko/Brand**: Gambaran Pasar, Blue Ocean Score, CR5, Bandingkan Kompetitor side-by-side
-            - **AI Studio Gratis**: TokoPilot AI, SkripClip Generator, AfiliasiBoost CRM Outreach
-            - **Impor / Ekspor CSV**: Impor data asli TikTok Seller Center / Shopee & ekspor CSV gratis
-
-            *(Data bawaan adalah dataset simulasi pasar Indonesia; Anda bisa impor CSV data asli Anda langsung di dalam aplikasi.)*
-          files: TokoData-v1.0.0.apk
+            1. Unduh file **`TokoData-v1.1.0.apk`** di bagian **Assets** di bawah.
+            2. Buka file APK dan ketuk **Install / Update**.
+          files: TokoData-v1.1.0.apk
           make_latest: 'true'

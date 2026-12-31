@@ -32,9 +32,15 @@ import com.tokodata.analytics.data.model.ShopItem
 import com.tokodata.analytics.data.model.ThemeMode
 import com.tokodata.analytics.data.model.TutorialItem
 import com.tokodata.analytics.data.model.VideoAdItem
+import com.tokodata.analytics.data.remote.LiveDataService
+import com.tokodata.analytics.data.remote.LiveTrendItem
+import com.tokodata.analytics.data.remote.RemoteResult
 import com.tokodata.analytics.data.repository.AnalyticsRepository
 import com.tokodata.analytics.data.repository.CsvHelper
 import com.tokodata.analytics.domain.LocalAiEngine
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -63,7 +69,13 @@ data class MainUiState(
     val liveSchedules: List<LiveScheduleEntity> = emptyList(),
     val chatMessages: List<ChatMessageEntity> = emptyList(),
     val productFilter: ProductFilterState = ProductFilterState(),
-    val isAiThinking: Boolean = false
+    val isAiThinking: Boolean = false,
+    val liveTrends: List<LiveTrendItem> = emptyList(),
+    val isLoadingTrends: Boolean = false,
+    val trendsError: String? = null,
+    val trendsUpdatedLabel: String = "",
+    val isSyncingApi: Boolean = false,
+    val apiSyncStatus: String = ""
 ) {
     fun isFollowed(id: String, type: FollowTargetType): Boolean =
         follows.any { it.targetId == id && it.targetType == type.name }
@@ -105,6 +117,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _settings = MutableStateFlow(repo.loadSettings())
     private val _productFilter = MutableStateFlow(ProductFilterState())
     private val _isAiThinking = MutableStateFlow(false)
+    private val _liveBundle = MutableStateFlow(
+        LiveBundle(
+            apiSyncStatus = formatLastSync(repo.getLastSyncTime())
+        )
+    )
 
     private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 10)
     val toast: SharedFlow<String> = _toast.asSharedFlow()
@@ -128,7 +145,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ExtraBundle(outreach, schedules, chat, thinking)
     }
 
-    val uiState: StateFlow<MainUiState> = combine(baseFlow, extraFlow) { base, extra ->
+    val uiState: StateFlow<MainUiState> = combine(baseFlow, extraFlow, _liveBundle) { base, extra, live ->
         val s = base.settings
         MainUiState(
             settings = s,
@@ -147,12 +164,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             liveSchedules = extra.schedules,
             chatMessages = extra.chat,
             productFilter = base.filter,
-            isAiThinking = extra.thinking
+            isAiThinking = extra.thinking,
+            liveTrends = live.trends,
+            isLoadingTrends = live.isLoadingTrends,
+            trendsError = live.trendsError,
+            trendsUpdatedLabel = live.trendsUpdatedLabel,
+            isSyncingApi = live.isSyncingApi,
+            apiSyncStatus = live.apiSyncStatus
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState(settings = _settings.value))
 
+    init {
+        refreshLiveTrends(silent = true)
+        if (_settings.value.customApiUrl.isNotBlank()) {
+            syncCustomEndpoint(silent = true)
+        }
+    }
+
     // Settings updates
-    fun updateMarket(market: Market) = saveSetting { copy(market = market) }
+    fun updateMarket(market: Market) {
+        saveSetting { copy(market = market) }
+        refreshLiveTrends(silent = true)
+    }
     fun updatePlatform(platform: PlatformFilter) = saveSetting { copy(platform = platform) }
     fun updateDateRange(range: DateRange) = saveSetting { copy(dateRange = range) }
     fun updateCurrency(currency: CurrencyOption) = saveSetting { copy(currency = currency) }
@@ -161,6 +194,70 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateApiConfig(customUrl: String, geminiKey: String) {
         saveSetting { copy(customApiUrl = customUrl.trim(), geminiApiKey = geminiKey.trim()) }
         notify("Pengaturan API disimpan secara lokal.")
+    }
+
+    fun refreshLiveTrends(silent: Boolean = false) {
+        val market = _settings.value.market
+        viewModelScope.launch {
+            _liveBundle.value = _liveBundle.value.copy(isLoadingTrends = true, trendsError = null)
+            when (val res = LiveDataService.fetchGoogleTrends(market)) {
+                is RemoteResult.Success -> {
+                    val now = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                    _liveBundle.value = _liveBundle.value.copy(
+                        trends = res.data,
+                        isLoadingTrends = false,
+                        trendsError = null,
+                        trendsUpdatedLabel = "Diperbarui $now • ${market.code}"
+                    )
+                    if (!silent) notify("Berhasil memuat ${res.data.size} tren live ${market.labelId}!")
+                }
+                is RemoteResult.Error -> {
+                    _liveBundle.value = _liveBundle.value.copy(
+                        isLoadingTrends = false,
+                        trendsError = res.message
+                    )
+                    if (!silent) notify(res.message)
+                }
+            }
+        }
+    }
+
+    fun syncCustomEndpoint(overrideUrl: String? = null, silent: Boolean = false) {
+        val targetUrl = (overrideUrl ?: _settings.value.customApiUrl).trim()
+        if (targetUrl.isEmpty()) {
+            if (!silent) notify("Masukkan URL JSON atau Google Sheets CSV terlebih dahulu.")
+            return
+        }
+        viewModelScope.launch {
+            _liveBundle.value = _liveBundle.value.copy(
+                isSyncingApi = true,
+                apiSyncStatus = "Menarik data dari server..."
+            )
+            when (val res = LiveDataService.fetchCustomEndpoint(targetUrl)) {
+                is RemoteResult.Success -> {
+                    repo.insertSyncedProducts(res.data)
+                    val stamp = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date())
+                    _liveBundle.value = _liveBundle.value.copy(
+                        isSyncingApi = false,
+                        apiSyncStatus = "Sinkron berhasil ($stamp): ${res.data.size} produk"
+                    )
+                    if (!silent) notify("Berhasil sinkron ${res.data.size} produk live!")
+                }
+                is RemoteResult.Error -> {
+                    _liveBundle.value = _liveBundle.value.copy(
+                        isSyncingApi = false,
+                        apiSyncStatus = "Gagal: ${res.message}"
+                    )
+                    if (!silent) notify(res.message)
+                }
+            }
+        }
+    }
+
+    private fun formatLastSync(timestamp: Long): String {
+        if (timestamp <= 0L) return "Belum pernah sinkron otomatis"
+        val stamp = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date(timestamp))
+        return "Sinkron terakhir: $stamp"
     }
 
     private fun saveSetting(transform: AppSettings.() -> AppSettings) {
@@ -375,5 +472,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val schedules: List<LiveScheduleEntity>,
         val chat: List<ChatMessageEntity>,
         val thinking: Boolean
+    )
+
+    private data class LiveBundle(
+        val trends: List<LiveTrendItem> = emptyList(),
+        val isLoadingTrends: Boolean = false,
+        val trendsError: String? = null,
+        val trendsUpdatedLabel: String = "",
+        val isSyncingApi: Boolean = false,
+        val apiSyncStatus: String = ""
     )
 }

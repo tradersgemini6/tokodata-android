@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,7 +85,7 @@ fun ShopBrandScreen(
                 },
                 actions = {
                     IconButton(onClick = { showCompare = true }) {
-                        Icon(Icons.Rounded.CompareArrows, "Bandingkan Toko", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.AutoMirrored.Rounded.CompareArrows, "Bandingkan Toko", tint = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = { vm.exportShopsCsv(context) }) {
                         Icon(Icons.Rounded.Download, "Ekspor Toko CSV", tint = GrowthGreen)

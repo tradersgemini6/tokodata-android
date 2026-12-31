@@ -3,6 +3,7 @@ package com.tokodata.analytics
 import com.tokodata.analytics.data.model.AppSettings
 import com.tokodata.analytics.data.model.ContentTone
 import com.tokodata.analytics.data.model.CurrencyOption
+import com.tokodata.analytics.data.remote.LiveDataService
 import com.tokodata.analytics.data.repository.CsvHelper
 import com.tokodata.analytics.data.seed.SeedData
 import com.tokodata.analytics.domain.LocalAiEngine
@@ -71,5 +72,44 @@ class TokoDataUnitTest {
         val lines = csv.trim().lines()
         assertEquals(4, lines.size)
         assertTrue(lines.first().contains("Nama Produk"))
+    }
+
+    @Test
+    fun googleTrendsRssParserExtractsItemsAndNews() {
+        val xml = """
+            <rss version="2.0" xmlns:ht="https://trends.google.com/trending/rss">
+              <channel>
+                <item>
+                  <title>tumbler viral</title>
+                  <ht:approx_traffic>10000+</ht:approx_traffic>
+                  <pubDate>Thu, 31 Dec 2026 04:00:00 -0800</pubDate>
+                  <ht:picture_source>Kompas</ht:picture_source>
+                  <ht:news_item>
+                    <ht:news_item_title>Tren Tumbler Stainless 2026</ht:news_item_title>
+                    <ht:news_item_source>Kompas</ht:news_item_source>
+                    <ht:news_item_url>https://example.com/berita</ht:news_item_url>
+                  </ht:news_item>
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+        val items = LiveDataService.parseGoogleTrendsRss(xml)
+        assertEquals(1, items.size)
+        assertEquals("tumbler viral", items[0].title)
+        assertEquals("10000+", items[0].approxTraffic)
+        assertEquals(1, items[0].newsItems.size)
+        assertEquals("Kompas", items[0].newsItems[0].source)
+    }
+
+    @Test
+    fun customJsonProductsParserHandlesObjectAndArray() {
+        val json = """
+            {"products":[{"nama":"Serum Glow","kategori":"Kecantikan & Perawatan","toko":"Toko A","harga":85000,"komisi":17.5,"gmv":850000000,"terjual":10000,"growth":45,"rating":4.9}]}
+        """.trimIndent()
+        val parsed = LiveDataService.parseProductsJson(json)
+        assertEquals(1, parsed.size)
+        assertEquals("Serum Glow", parsed[0].name)
+        assertEquals(85000L, parsed[0].priceIdr)
+        assertEquals(17.5, parsed[0].commissionPct, 0.01)
     }
 }

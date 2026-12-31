@@ -25,7 +25,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storefront
@@ -108,15 +108,16 @@ fun ExploreScreen(
             selectedTabIndex = subTab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            listOf("Jelajah", "Diikuti (${state.follows.size})", "Panduan").forEachIndexed { idx, title ->
+            listOf("Jelajah", "Tren Live", "Diikuti (${state.follows.size})", "Panduan").forEachIndexed { idx, title ->
                 Tab(
                     selected = subTab == idx,
                     onClick = { subTab = idx },
                     text = {
                         Text(
                             title,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            fontWeight = if (subTab == idx) FontWeight.Bold else FontWeight.Medium
                         )
                     }
                 )
@@ -134,6 +135,33 @@ fun ExploreScreen(
                         importedCount = state.importedCount,
                         onImportClick = onOpenDataTools
                     )
+                }
+
+                // Live Google Trends preview strip (auto-fetched on startup!)
+                if (state.liveTrends.isNotEmpty()) {
+                    item {
+                        AnalyticsCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { subTab = 1 }
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TagPill("LIVE • Google Trends ${state.settings.market.code}", ChannelLiveColor)
+                                    Text("Lihat semua →", style = MaterialTheme.typography.labelSmall, color = BrandBlue)
+                                }
+                                Text(
+                                    text = state.liveTrends.take(3).joinToString(" • ") { "${it.title} (${it.approxTraffic})" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // TokoPilot AI Hero Card (mirrors Kalopilot on Explore)
@@ -408,7 +436,7 @@ fun ExploreScreen(
             }
 
             // Tutorials tab
-            2 -> LazyColumn(
+            3 -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -426,7 +454,7 @@ fun ExploreScreen(
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {

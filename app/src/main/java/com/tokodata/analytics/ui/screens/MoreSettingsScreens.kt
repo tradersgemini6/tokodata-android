@@ -267,15 +267,40 @@ fun DataToolsScreen(
                             value = apiUrl,
                             onValueChange = { apiUrl = it },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Endpoint JSON Kustom (opsional)") },
+                            label = { Text("URL JSON / Google Sheets CSV Otomatis") },
+                            placeholder = { Text("https://.../data.json atau .../pub?output=csv", style = MaterialTheme.typography.labelSmall) },
                             singleLine = true
                         )
-                        Button(
-                            onClick = { vm.updateApiConfig(apiUrl, geminiKey) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Simpan Konfigurasi Lokal")
+                        if (state.apiSyncStatus.isNotBlank()) {
+                            Text(
+                                state.apiSyncStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (state.apiSyncStatus.startsWith("Gagal")) DeclineRed else GrowthGreen
+                            )
                         }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { vm.updateApiConfig(apiUrl, geminiKey) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Simpan", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    vm.updateApiConfig(apiUrl, geminiKey)
+                                    vm.syncCustomEndpoint(overrideUrl = apiUrl, silent = false)
+                                },
+                                enabled = !state.isSyncingApi,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (state.isSyncingApi) "Menarik..." else "Sinkronkan", maxLines = 1)
+                            }
+                        }
+                        Text(
+                            "Tip otomatis gratis: masukkan URL raw file JSON dari GitHub atau link Publish-to-Web CSV Google Sheets. Aplikasi akan otomatis menyinkronkan setiap kali dibuka.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
