@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,8 +20,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 is installed
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle 8.8
         uses: gradle/actions/setup-gradle@v4
@@ -28,8 +34,36 @@ jobs:
       - name: Run unit tests and build debug APK
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
+      - name: Rename APK for Release
+        run: cp app/build/outputs/apk/debug/app-debug.apk TokoData-v1.0.0.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TokoData-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: TokoData-v1.0.0-apk
+          path: TokoData-v1.0.0.apk
+
+      - name: Publish APK to GitHub Release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: TokoData v1.0.0 (APK Android Gratis)
+          body: |
+            Rilis **TokoData v1.0.0** — aplikasi Android analitik e-commerce & TikTok Shop **100% gratis** (Kotlin + Jetpack Compose + Material 3 + Room).
+
+            ### Cara Install di Android
+            1. Unduh file **`TokoData-v1.0.0.apk`** di bagian **Assets** di bawah.
+            2. Buka file APK di HP Android Anda dan izinkan pemasangan dari sumber tidak dikenal jika diminta.
+
+            ### Fitur Utama
+            - **Jelajah**: KPI pasar, My Following (Room), Panduan, pintasan semua modul
+            - **Produk**: Ranking, filter L1–L3/komisi/harga/growth, Preset Filter kustom, Detail Produk dengan grafik interaktif, AI Ringkasan, AI Analisis Ulasan, Kalkulator Profit Afiliasi & Seller
+            - **Kreator**: Tier Nano/Micro/Macro/Mega, Demografi Audiens, salin kontak outreach, Jadwal Pantau Live
+            - **Video & Iklan + Livestream**: Ekstraksi skrip, AI Rewrite Skrip (4 gaya), grafik Live menit-ke-menit dengan Key Moments
+            - **Kategori & Toko/Brand**: Gambaran Pasar, Blue Ocean Score, CR5, Bandingkan Kompetitor side-by-side
+            - **AI Studio Gratis**: TokoPilot AI, SkripClip Generator, AfiliasiBoost CRM Outreach
+            - **Impor / Ekspor CSV**: Impor data asli TikTok Seller Center / Shopee & ekspor CSV gratis
+
+            *(Data bawaan adalah dataset simulasi pasar Indonesia; Anda bisa impor CSV data asli Anda langsung di dalam aplikasi.)*
+          files: TokoData-v1.0.0.apk
+          make_latest: 'true'
